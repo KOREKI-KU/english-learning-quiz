@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a7f5a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wordbook">
+<title>Wordbook Quiz</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --text:#1c2330; --sub:#6b7485;
+  --accent:#1a7f5a; --accent-text:#ffffff; --border:#dde1e8;
+  --ok:#1a7f5a; --ng:#c94f4f; --warn:#b8860b; --blank:#e8eaef;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#14181f; --card:#1e242e; --text:#e8ebf0; --sub:#9aa3b2;
+    --accent:#2fae7f; --accent-text:#0d1117; --border:#333b48;
+    --ok:#2fae7f; --ng:#e06c6c; --warn:#d4a017; --blank:#2a313d;
+  }
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;
+  line-height:1.6; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:560px; margin:0 auto; padding:16px; padding-bottom:48px}
+h1{font-size:1.15rem; padding:8px 0 16px}
+h1 small{color:var(--sub); font-weight:normal; font-size:.75rem; margin-left:8px}
+.card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:14px}
+.stat-row{display:flex; gap:10px}
+.stat{flex:1; text-align:center; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px 4px}
+.stat .num{font-size:1.5rem; font-weight:700}
+.stat .lbl{font-size:.72rem; color:var(--sub)}
+button{
+  font:inherit; border:none; border-radius:12px; cursor:pointer;
+  padding:14px 18px; font-size:1rem; touch-action:manipulation;
+}
+.btn-primary{background:var(--accent); color:var(--accent-text); font-weight:700; width:100%}
+.btn-secondary{background:var(--card); color:var(--text); border:1px solid var(--border); width:100%}
+.btn-ok{background:var(--ok); color:var(--accent-text); font-weight:700; flex:1; padding:18px}
+.btn-ng{background:var(--ng); color:#fff; font-weight:700; flex:1; padding:18px}
+button:disabled{opacity:.5; cursor:default}
+.btn-row{display:flex; gap:10px; margin-top:14px}
+.mt{margin-top:12px}
+.sub{color:var(--sub); font-size:.85rem}
+.center{text-align:center}
+.badge{display:inline-block; font-size:.7rem; padding:2px 8px; border-radius:99px; background:var(--blank); color:var(--sub); margin-right:6px}
+.progress{height:6px; background:var(--blank); border-radius:3px; overflow:hidden; margin-bottom:14px}
+.progress>div{height:100%; background:var(--accent); transition:width .25s}
+.q-prompt{font-size:.8rem; color:var(--sub); margin-bottom:8px}
+.q-main{font-size:1.25rem; font-weight:600; margin-bottom:6px}
+.q-sentence{font-size:1.05rem; margin:10px 0}
+.q-sentence .blank{background:var(--blank); border-radius:6px; padding:0 6px; letter-spacing:2px}
+.answer-box{border-top:1px dashed var(--border); margin-top:14px; padding-top:14px}
+.answer-term{font-size:1.3rem; font-weight:700; color:var(--accent)}
+.answer-term.wrong-mark{color:var(--ng)}
+mark{background:transparent; color:var(--accent); font-weight:700}
+input[type=text],input[type=password],input[type=number],select{
+  font:inherit; width:100%; padding:12px; border-radius:10px;
+  border:1px solid var(--border); background:var(--bg); color:var(--text);
+}
+label{font-size:.8rem; color:var(--sub); display:block; margin:12px 0 4px}
+.verdict{font-weight:700; font-size:1.05rem; margin-bottom:4px}
+.verdict.ok{color:var(--ok)} .verdict.ng{color:var(--ng)} .verdict.warn{color:var(--warn)}
+.wrong-list{list-style:none}
+.wrong-list li{border-top:1px solid var(--border); padding:10px 0}
+.wrong-list li:first-child{border-top:none}
+.banner{background:var(--warn); color:#fff; border-radius:12px; padding:12px 14px; font-size:.88rem; margin-bottom:14px}
+.banner button{background:rgba(255,255,255,.25); color:#fff; padding:6px 12px; font-size:.85rem; margin-top:8px}
+.msg-ok{color:var(--ok); font-size:.9rem} .msg-ng{color:var(--ng); font-size:.9rem}
+.spin{display:inline-block; width:16px; height:16px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:sp 1s linear infinite; vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hidden{display:none}
+a{color:var(--accent)}
+.gear{position:absolute; top:14px; right:16px; background:none; border:none; font-size:1.3rem; padding:6px; color:var(--sub)}
+.topbar{position:relative}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>Wordbook Quiz <small>english-learning</small></h1>
+    <button class="gear" onclick="showScreen('settings')" title="設定">⚙</button>
+  </div>
+
+  <!-- ホーム -->
+  <div id="scr-home">
+    <div id="pending-banner"></div>
+    <div id="home-body"><p class="sub center">読み込み中… <span class="spin"></span></p></div>
+  </div>
+
+  <!-- クイズ -->
+  <div id="scr-quiz" class="hidden">
+    <div class="progress"><div id="prog-bar" style="width:0%"></div></div>
+    <p class="sub" id="prog-text"></p>
+    <div class="card" id="quiz-card"></div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="scr-result" class="hidden"></div>
+
+  <!-- 設定 -->
+  <div id="scr-settings" class="hidden">
+    <div class="card">
+      <strong>設定</strong>
+      <label>GitHub Personal Access Token（fine-grained / Contents: Read and write）</label>
+      <input type="password" id="set-token" placeholder="github_pat_...">
+      <label>既定の出題モード</label>
+      <select id="set-mode">
+        <option value="mix">ミックス（自動選択）</option>
+        <option value="flash">日→英 想起のみ</option>
+        <option value="cloze">例文穴埋めのみ</option>
+        <option value="type">タイプ入力のみ</option>
+      </select>
+      <label>1セッションの上限問題数</label>
+      <input type="number" id="set-cap" min="5" max="100">
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="testConnection()">接続テスト</button>
+        <button class="btn-primary" onclick="saveSettings()">保存</button>
+      </div>
+      <p id="set-msg" class="mt"></p>
+    </div>
+    <button class="btn-secondary" onclick="init()">← ホームへ戻る</button>
+  </div>
+</div>
+
+<script>
+/* ================= CORE (DOM 非依存: パース / SRS / 判定) ================= */
+const CONFIG = { owner:'KOREKI-KU', repo:'english-learning', path:'vocab/wordbook.md', branch:'main' };
+const INTERVALS = { 1:3, 2:7, 3:14, 4:30 };  // 正解回数 → 次回までの日数
+const GRADUATE_AT = 5;
+
+function todayStr(base){
+  const d = base ? new Date(base) : new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function addDays(dateStr, n){
+  const [y,m,d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m-1, d + n);
+  return todayStr(dt);
+}
+
+function splitRow(line){
+  const t = line.trim();
+  if(!t.startsWith('|') || !t.endsWith('|')) return null;
+  return t.split('|').slice(1,-1).map(c => c.trim());
+}
+function isSeparatorRow(cells){
+  return cells.length > 0 && cells.every(c => /^:?-{3,}:?$/.test(c));
+}
+
+// wordbook.md をパース。テーブル外の行は lines にそのまま保持し書き戻し時に改変しない
+function parseWordbook(text){
+  const lines = text.split('\n');
+  const entries = [];
+  const skipped = [];
+  let section = null;
+  let gradInsertIdx = -1;   // Graduated テーブルでこの行の直後に追記する
+  for(let i = 0; i < lines.length; i++){
+    const line = lines[i];
+    if(/^##\s/.test(line)){
+      if(line.includes('Active')) section = 'active';
+      else if(line.includes('Graduated')) section = 'grad';
+      else section = null;
+      continue;
+    }
+    const cells = splitRow(line);
+    if(!cells) continue;
+    if(section === 'active'){
+      if(cells[0] === '単語/表現' || isSeparatorRow(cells)) continue;
+      if(cells.length !== 7){ skipped.push(i+1); continue; }
+      entries.push({
+        term: cells[0], meaning: cells[1], example: cells[2], type: cells[3],
+        added: cells[4], next: cells[5], count: parseInt(cells[6],10) || 0, lineIdx: i
+      });
+    }else if(section === 'grad'){
+      if(cells[0] === '単語/表現'){ continue; }
+      gradInsertIdx = i;  // 区切り行 or 最終データ行
+    }
+  }
+  return { lines, entries, skipped, gradInsertIdx };
+}
+
+// クイズ結果を反映した新しいファイル内容を返す
+// results: [{term, correct}] / 戻り値: {text, graduated:[term...], applied, notFound:[term...]}
+function applyResults(text, results, today){
+  const parsed = parseWordbook(text);
+  const byTerm = new Map(parsed.entries.map(e => [e.term, e]));
+  const removeIdx = new Set();
+  const replaceMap = new Map();  // lineIdx → 新しい行
+  const gradRows = [];
+  const graduated = [], notFound = [];
+  let applied = 0;
+
+  for(const r of results){
+    const e = byTerm.get(r.term);
+    if(!e){ notFound.push(r.term); continue; }
+    applied++;
+    if(r.correct){
+      e.count += 1;
+      if(e.count >= GRADUATE_AT){
+        removeIdx.add(e.lineIdx);
+        gradRows.push(`| ${e.term} | ${e.meaning} | ${today} |`);
+        graduated.push(e.term);
+        continue;
+      }
+      e.next = addDays(today, INTERVALS[e.count] || 30);
+    }else{
+      e.count = Math.max(0, e.count - 1);
+      e.next = addDays(today, 1);
+    }
+    replaceMap.set(e.lineIdx,
+      `| ${e.term} | ${e.meaning} | ${e.example} | ${e.type} | ${e.added} | ${e.next} | ${e.count} |`);
+  }
+
+  const out = [];
+  for(let i = 0; i < parsed.lines.length; i++){
+    if(removeIdx.has(i)) continue;
+    out.push(replaceMap.has(i) ? replaceMap.get(i) : parsed.lines[i]);
+    if(i === parsed.gradInsertIdx && gradRows.length) out.push(...gradRows);
+  }
+  // Graduated テーブルが見つからなかった場合は末尾に追記（防御）
+  if(parsed.gradInsertIdx === -1 && gradRows.length) out.push(...gradRows);
+  return { text: out.join('\n'), graduated, applied, notFound };
+}
+
+// 「単語/表現」列から答えを抽出（カッコ注記の除去など）
+function cleanTerm(term){
+  return term.replace(/[（(][^）)]*[）)]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+// カッコ内が英語なら残した別解も作る: get away with (something) → get away with something
+function termVariants(term){
+  const v = new Set([cleanTerm(term)]);
+  const inlined = term.replace(/[（(]([^）)]*)[）)]/g, (m, inner) =>
+    /^[\x20-\x7e]+$/.test(inner) ? ' ' + inner + ' ' : ' '
+  ).replace(/\s+/g, ' ').trim();
+  if(inlined) v.add(inlined);
+  return [...v].filter(s => s);
+}
+function normalizeAnswer(s){
+  return s.toLowerCase().replace(/[.。!！?？]+$/, '').replace(/\s+/g, ' ').trim();
+}
+function levenshtein(a, b){
+  const m = a.length, n = b.length;
+  if(Math.abs(m-n) > 2) return 99;
+  let prev = Array.from({length:n+1}, (_, j) => j);
+  for(let i = 1; i <= m; i++){
+    const cur = [i];
+    for(let j = 1; j <= n; j++)
+      cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+// タイプ入力の判定: 'correct' | 'near'（編集距離1 = スペル注意だが不正解） | 'wrong'
+function judgeTyped(input, term){
+  const ans = normalizeAnswer(input);
+  if(!ans) return 'wrong';
+  const targets = termVariants(term).map(normalizeAnswer);
+  if(targets.includes(ans)) return 'correct';
+  if(targets.some(t => levenshtein(ans, t) === 1)) return 'near';
+  return 'wrong';
+}
+
+// 語形変化の候補（例文中から対象語を探すため）
+function inflections(w){
+  const out = new Set([w, w+'s', w+'es', w+'d', w+'ed', w+'ing']);
+  if(w.length > 2){
+    if(/e$/.test(w)) out.add(w.slice(0,-1)+'ing');
+    if(/y$/.test(w)){ out.add(w.slice(0,-1)+'ies'); out.add(w.slice(0,-1)+'ied'); }
+    out.add(w + w.slice(-1) + 'ed');  // 子音重ね: spot→spotted
+    out.add(w + w.slice(-1) + 'ing');
+  }
+  return [...out];
+}
+function escapeReg(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+// 例文中の対象語句をマスクした穴埋め文を作る。作れなければ null
+function makeCloze(term, example){
+  const clean = cleanTerm(term);
+  if(!clean) return null;
+  let masked = example;
+  // 1) フレーズ全体で一致を試す（全出現をマスク）
+  const wholeRe = new RegExp('\\b' + escapeReg(clean).replace(/ /g, '\\s+') + '\\b', 'gi');
+  if(wholeRe.test(example)){
+    masked = example.replace(wholeRe, '____');
+  }else{
+    // 2) 単語ごとに語形変化を許して個別マスク（throw ... off などの分離句に対応）
+    const words = clean.split(' ').filter(w => /^[a-z'-]+$/i.test(w));
+    if(!words.length) return null;
+    let hits = 0;
+    for(const w of words){
+      if(w.length < 2) continue;
+      const alts = inflections(w.toLowerCase()).sort((a,b) => b.length - a.length);
+      // 短い語（the, of 等）は最初の1回だけ、それ以外は全出現をマスク
+      const re = new RegExp('\\b(' + alts.map(escapeReg).join('|') + ')\\b', w.length >= 4 ? 'gi' : 'i');
+      if(re.test(masked)){ masked = masked.replace(re, '____'); hits++; }
+    }
+    // 主要語（先頭語）がマスクできていなければ穴埋めとして成立しない
+    const headAlts = inflections(words[0].toLowerCase());
+    const headRe = new RegExp('\\b(' + headAlts.map(escapeReg).join('|') + ')\\b', 'i');
+    if(hits === 0 || headRe.test(masked)) return null;
+  }
+  // 語幹の派生形（constrain → constraints 等）が残ると答えが漏れるためまとめてマスク
+  const stem = clean.split(' ')[0].toLowerCase().replace(/e$/, '');
+  if(stem.length >= 4)
+    masked = masked.replace(new RegExp('\\b' + escapeReg(stem) + '[a-z]*\\b', 'gi'), '____');
+  return masked.includes('____') ? masked : null;
+}
+
+// 項目ごとの出題モード選択
+function chooseMode(entry, defaultMode, rand){
+  rand = rand === undefined ? Math.random() : rand;
+  const clozeText = makeCloze(entry.term, entry.example);
+  const canCloze = clozeText !== null;
+  let mode;
+  if(defaultMode && defaultMode !== 'mix'){
+    mode = defaultMode;
+  }else{
+    const multi = cleanTerm(entry.term).includes(' ');
+    const spellRisk = /スペル/.test(entry.meaning);
+    if(entry.type === 'grammar' || entry.type === 'pronunciation') mode = canCloze ? 'cloze' : 'flash';
+    else if(spellRisk) mode = 'type';
+    else if(multi) mode = (canCloze && rand < 0.6) ? 'cloze' : 'flash';
+    else mode = rand < 0.34 ? (canCloze ? 'cloze' : 'flash') : (rand < 0.67 ? 'type' : 'flash');
+  }
+  if(mode === 'cloze' && !canCloze) mode = 'flash';
+  return { mode, clozeText };
+}
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+/* ================= END CORE ================= */
+
+/* ================= GitHub API ================= */
+function getToken(){ return localStorage.getItem('wq_token') || ''; }
+
+function b64decodeUtf8(b64){
+  const bin = atob(b64.replace(/\s/g, ''));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function b64encodeUtf8(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for(let i = 0; i < bytes.length; i += 8192)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(bin);
+}
+function ghHeaders(){
+  return {
+    'Authorization': 'Bearer ' + getToken(),
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+}
+async function ghFetchWordbook(){
+  const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}?ref=${CONFIG.branch}`;
+  const res = await fetch(url, { headers: ghHeaders() });
+  if(res.status === 401) throw new Error('トークンが無効です（401）。設定から再登録してください。');
+  if(res.status === 404) throw new Error('wordbook.md が見つかりません（404）。トークンの対象リポジトリ設定を確認してください。');
+  if(!res.ok) throw new Error('取得に失敗しました（' + res.status + '）');
+  const j = await res.json();
+  return { text: b64decodeUtf8(j.content), sha: j.sha };
+}
+async function ghPutWordbook(newText, sha, message){
+  const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+  const res = await fetch(url, {
+    method: 'PUT', headers: ghHeaders(),
+    body: JSON.stringify({ message, content: b64encodeUtf8(newText), sha, branch: CONFIG.branch })
+  });
+  if(!res.ok){
+    const conflict = res.status === 409 || res.status === 422;
+    const err = new Error('保存に失敗しました（' + res.status + '）');
+    err.conflict = conflict;
+    throw err;
+  }
+  return res.json();
+}
+// 保存本体。sha 競合時は再取得して1回だけ再適用リトライ
+async function saveResultsToGitHub(results){
+  const today = todayStr();
+  const nOk = results.filter(r => r.correct).length;
+  const msg = `quiz: ${today} review ${results.length} items (${nOk} correct / ${results.length - nOk} wrong)`;
+  for(let attempt = 0; attempt < 2; attempt++){
+    const { text, sha } = await ghFetchWordbook();
+    const applied = applyResults(text, results, today);
+    try{
+      await ghPutWordbook(applied.text, sha, msg);
+      return applied;
+    }catch(e){
+      if(!(e.conflict && attempt === 0)) throw e;
+    }
+  }
+}
+/* ================= 状態 & 画面 ================= */
+let wb = null;          // {text, sha, parsed}
+let session = null;     // {queue, idx, results:[{term,correct}], practice, cap}
+
+const $ = id => document.getElementById(id);
+function showScreen(name){
+  for(const s of ['home','quiz','result','settings'])
+    $('scr-' + s).classList.toggle('hidden', s !== name);
+  if(name === 'settings') loadSettingsForm();
+}
+function esc(s){
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---- ホーム ---- */
+async function init(){
+  showScreen('home');
+  renderPendingBanner();
+  if(!getToken()){
+    $('home-body').innerHTML =
+      '<div class="card"><p>はじめに GitHub トークンを設定してください。</p>' +
+      '<button class="btn-primary mt" onclick="showScreen(\'settings\')">設定を開く</button></div>';
+    return;
+  }
+  $('home-body').innerHTML = '<p class="sub center">読み込み中… <span class="spin"></span></p>';
+  try{
+    const { text, sha } = await ghFetchWordbook();
+    wb = { text, sha, parsed: parseWordbook(text) };
+  }catch(e){
+    $('home-body').innerHTML = '<div class="card"><p class="msg-ng">' + esc(e.message) + '</p>' +
+      '<button class="btn-secondary mt" onclick="init()">再読み込み</button></div>';
+    return;
+  }
+  const today = todayStr();
+  const due = wb.parsed.entries.filter(e => e.next <= today);
+  const gradCount = countGraduated(wb.text);
+  const last = JSON.parse(localStorage.getItem('wq_last') || 'null');
+  let html =
+    '<div class="stat-row">' +
+      `<div class="stat"><div class="num">${due.length}</div><div class="lbl">今日の復習</div></div>` +
+      `<div class="stat"><div class="num">${wb.parsed.entries.length}</div><div class="lbl">Active</div></div>` +
+      `<div class="stat"><div class="num">${gradCount}</div><div class="lbl">卒業済み</div></div>` +
+    '</div>';
+  if(last) html += `<p class="sub center mt">前回: ${esc(last.date)} — ${last.ok}/${last.total} 正解</p>`;
+  if(wb.parsed.skipped.length)
+    html += `<div class="banner">wordbook.md の ${wb.parsed.skipped.join(', ')} 行目は列数が不正のためスキップします（書き戻しでも変更しません）</div>`;
+  html += '<div class="mt">';
+  if(due.length){
+    html += `<button class="btn-primary" onclick="startSession(false)">復習を始める（${due.length} 件）</button>`;
+  }else{
+    html += '<div class="card center"><p>今日の復習はありません 🎉</p><p class="sub">自由練習はスケジュールに影響しません</p></div>';
+  }
+  html += '<button class="btn-secondary mt" onclick="startSession(true)">自由練習（記録なし）</button></div>';
+  $('home-body').innerHTML = html;
+}
+function countGraduated(text){
+  let n = 0, section = null;
+  for(const line of text.split('\n')){
+    if(/^##\s/.test(line)){ section = line.includes('Graduated') ? 'grad' : null; continue; }
+    if(section !== 'grad') continue;
+    const cells = splitRow(line);
+    if(cells && cells[0] !== '単語/表現' && !isSeparatorRow(cells)) n++;
+  }
+  return n;
+}
+
+/* ---- 未保存結果のバナー ---- */
+function renderPendingBanner(){
+  const p = JSON.parse(localStorage.getItem('wq_pending') || 'null');
+  const el = $('pending-banner');
+  if(!p || !p.results || !p.results.length){ el.innerHTML = ''; return; }
+  el.innerHTML =
+    `<div class="banner">前回（${esc(p.date)}）の未保存の結果が ${p.results.length} 件あります。` +
+    '<br><button onclick="savePending()">wordbook に反映する</button> ' +
+    '<button onclick="discardPending()">破棄</button></div>';
+}
+async function savePending(){
+  const p = JSON.parse(localStorage.getItem('wq_pending') || 'null');
+  if(!p) return;
+  $('pending-banner').innerHTML = '<div class="banner">反映中… <span class="spin"></span></div>';
+  try{
+    await saveResultsToGitHub(p.results);
+    localStorage.removeItem('wq_pending');
+    init();
+  }catch(e){
+    alert(e.message);
+    renderPendingBanner();
+  }
+}
+function discardPending(){
+  if(confirm('未保存の結果を破棄しますか？')){
+    localStorage.removeItem('wq_pending');
+    renderPendingBanner();
+  }
+}
+
+/* ---- クイズ ---- */
+function startSession(practice){
+  const today = todayStr();
+  const pool = practice ? wb.parsed.entries : wb.parsed.entries.filter(e => e.next <= today);
+  if(!pool.length){ alert('出題できる項目がありません'); return; }
+  const cap = parseInt(localStorage.getItem('wq_cap') || '20', 10);
+  session = { queue: shuffle(pool), idx: 0, results: [], practice, cap };
+  showScreen('quiz');
+  renderQuestion();
+}
+function renderQuestion(){
+  const e = session.queue[session.idx];
+  const total = Math.min(session.queue.length, Math.ceil((session.idx + 1) / session.cap) * session.cap);
+  $('prog-bar').style.width = (session.idx / session.queue.length * 100) + '%';
+  $('prog-text').textContent = `${session.idx + 1} / ${session.queue.length}` +
+    (session.practice ? '（自由練習）' : '');
+  const { mode, clozeText } = chooseMode(e, localStorage.getItem('wq_mode') || 'mix');
+  session.current = { entry: e, mode, clozeText };
+  let html = `<span class="badge">${esc(e.type)}</span><span class="badge">正解 ${e.count} 回</span>`;
+  if(mode === 'flash'){
+    html += '<p class="q-prompt mt">この意味の英語は？（頭の中で言ってから答えを見る）</p>' +
+      `<p class="q-main">${esc(e.meaning)}</p>` +
+      '<button class="btn-primary mt" onclick="reveal()">答えを見る</button>';
+  }else if(mode === 'cloze'){
+    html += '<p class="q-prompt mt">空欄に入る語句は？</p>' +
+      `<p class="q-sentence">${esc(clozeText).replace(/____/g, '<span class="blank">____</span>')}</p>` +
+      `<p class="sub">ヒント: ${esc(e.meaning)}</p>` +
+      '<button class="btn-primary mt" onclick="reveal()">答えを見る</button>';
+  }else{ // type
+    html += '<p class="q-prompt mt">英語をタイプしてください</p>' +
+      `<p class="q-main">${esc(e.meaning)}</p>`;
+    if(clozeText) html += `<p class="q-sentence sub">${esc(clozeText).replace(/____/g, '<span class="blank">____</span>')}</p>`;
+    html += '<input type="text" id="type-input" class="mt" autocomplete="off" autocapitalize="off" ' +
+      'autocorrect="off" spellcheck="false" placeholder="答えを入力" onkeydown="if(event.key===\'Enter\')submitTyped()">' +
+      '<button class="btn-primary mt" onclick="submitTyped()">判定</button>';
+  }
+  $('quiz-card').innerHTML = html;
+  const inp = $('type-input');
+  if(inp) inp.focus();
+}
+// 答え合わせ共通表示（意味・例文・注記）
+function answerDetail(e){
+  const cloze = session.current.clozeText;
+  let exHtml = esc(e.example);
+  if(cloze){
+    // マスク位置を強調表示に変換
+    const parts = esc(cloze).split('____');
+    if(parts.length > 1){
+      // 例文とマスク文を突き合わせて強調（単純に例文中の該当箇所を mark 化）
+      exHtml = '';
+      let rest = esc(e.example);
+      for(let i = 0; i < parts.length - 1; i++){
+        const pre = parts[i];
+        const next = parts[i + 1];
+        const start = pre.length ? rest.indexOf(pre) + pre.length : 0;
+        const end = next ? rest.indexOf(next, start) : rest.length;
+        exHtml += rest.slice(0, start) + '<mark>' + rest.slice(start, end < 0 ? rest.length : end) + '</mark>';
+        rest = rest.slice(end < 0 ? rest.length : end);
+      }
+      exHtml += rest;
+    }
+  }
+  return `<p class="answer-term">${esc(e.term)}</p>` +
+    `<p>${esc(e.meaning)}</p>` +
+    `<p class="q-sentence">${exHtml}</p>`;
+}
+function reveal(){
+  const e = session.current.entry;
+  $('quiz-card').insertAdjacentHTML('beforeend',
+    '<div class="answer-box">' + answerDetail(e) +
+    '<p class="sub">思い出せましたか？</p>' +
+    '<div class="btn-row">' +
+    '<button class="btn-ng" onclick="answer(false)">✕ 不正解</button>' +
+    '<button class="btn-ok" onclick="answer(true)">○ 正解</button>' +
+    '</div></div>');
+  const btn = $('quiz-card').querySelector('.btn-primary');
+  if(btn) btn.remove();
+}
+function submitTyped(){
+  const e = session.current.entry;
+  const input = $('type-input').value;
+  const verdict = judgeTyped(input, e.term);
+  $('type-input').disabled = true;
+  const vHtml = verdict === 'correct'
+    ? '<p class="verdict ok">○ 正解！</p>'
+    : verdict === 'near'
+      ? `<p class="verdict warn">△ スペル注意（不正解扱い）: あなたの答え "${esc(input)}"</p>`
+      : `<p class="verdict ng">✕ 不正解: あなたの答え "${esc(normalizeAnswer(input) || '(空)')}"</p>`;
+  $('quiz-card').insertAdjacentHTML('beforeend',
+    '<div class="answer-box">' + vHtml + answerDetail(e) +
+    `<button class="btn-primary mt" onclick="answer(${verdict === 'correct'})">次へ</button></div>`);
+  const btn = document.querySelector('#quiz-card > .btn-primary');
+  if(btn) btn.remove();
+}
+function answer(correct){
+  const e = session.current.entry;
+  session.results.push({ term: e.term, correct });
+  if(!session.practice)
+    localStorage.setItem('wq_pending', JSON.stringify({ date: todayStr(), results: session.results }));
+  session.idx++;
+  const answered = session.idx;
+  if(answered >= session.queue.length){
+    renderResult(false);
+  }else if(answered % session.cap === 0){
+    renderResult(true);  // 上限到達: 続けるか選択
+  }else{
+    renderQuestion();
+  }
+}
+
+/* ---- 結果 ---- */
+function renderResult(canContinue){
+  showScreen('result');
+  const rs = session.results;
+  const ok = rs.filter(r => r.correct).length;
+  const wrongTerms = rs.filter(r => !r.correct).map(r => r.term);
+  const byTerm = new Map(wb.parsed.entries.map(e => [e.term, e]));
+  let html = '<div class="card center">' +
+    `<p class="q-main">${ok} / ${rs.length} 正解</p>` +
+    (canContinue ? `<p class="sub">残り ${session.queue.length - session.idx} 件あります</p>` : '') +
+    '</div>';
+  if(wrongTerms.length){
+    html += '<div class="card"><strong>間違えた項目</strong><ul class="wrong-list">';
+    for(const t of wrongTerms){
+      const e = byTerm.get(t);
+      html += `<li><span class="answer-term wrong-mark">${esc(t)}</span><br>` +
+        (e ? `${esc(e.meaning)}<br><span class="sub">${esc(e.example)}</span>` : '') + '</li>';
+    }
+    html += '</ul></div>';
+  }
+  if(canContinue)
+    html += '<button class="btn-secondary" onclick="showScreen(\'quiz\');renderQuestion()">続けて出題</button>';
+  if(session.practice){
+    html += '<p class="sub center mt">自由練習のため結果は保存されません</p>' +
+      '<button class="btn-primary mt" onclick="init()">ホームへ戻る</button>';
+  }else{
+    html += `<button class="btn-primary mt" id="btn-save" onclick="saveSession()">wordbook に保存（コミット）</button>` +
+      '<p id="save-msg" class="mt center"></p>';
+  }
+  $('scr-result').innerHTML = html;
+}
+async function saveSession(){
+  const btn = $('btn-save');
+  btn.disabled = true;
+  $('save-msg').innerHTML = '保存中… <span class="spin"></span>';
+  try{
+    const applied = await saveResultsToGitHub(session.results);
+    localStorage.removeItem('wq_pending');
+    const ok = session.results.filter(r => r.correct).length;
+    localStorage.setItem('wq_last', JSON.stringify({ date: todayStr(), ok, total: session.results.length }));
+    let msg = '<span class="msg-ok">保存しました ✓</span>';
+    if(applied.graduated.length) msg += `<br><span class="msg-ok">🎓 卒業: ${applied.graduated.map(esc).join(', ')}</span>`;
+    if(applied.notFound.length) msg += `<br><span class="msg-ng">見つからずスキップ: ${applied.notFound.map(esc).join(', ')}</span>`;
+    $('save-msg').innerHTML = msg;
+    btn.outerHTML = '<button class="btn-primary mt" onclick="init()">ホームへ戻る</button>';
+  }catch(e){
+    $('save-msg').innerHTML = '<span class="msg-ng">' + esc(e.message) + '</span>（結果は端末に保持しています）';
+    btn.disabled = false;
+  }
+}
+
+/* ---- 設定 ---- */
+function loadSettingsForm(){
+  $('set-token').value = getToken();
+  $('set-mode').value = localStorage.getItem('wq_mode') || 'mix';
+  $('set-cap').value = localStorage.getItem('wq_cap') || '20';
+  $('set-msg').textContent = '';
+}
+function saveSettings(){
+  localStorage.setItem('wq_token', $('set-token').value.trim());
+  localStorage.setItem('wq_mode', $('set-mode').value);
+  const cap = Math.max(5, Math.min(100, parseInt($('set-cap').value, 10) || 20));
+  localStorage.setItem('wq_cap', String(cap));
+  $('set-msg').innerHTML = '<span class="msg-ok">保存しました ✓</span>';
+}
+async function testConnection(){
+  localStorage.setItem('wq_token', $('set-token').value.trim());
+  $('set-msg').innerHTML = '確認中… <span class="spin"></span>';
+  try{
+    const { text } = await ghFetchWordbook();
+    const n = parseWordbook(text).entries.length;
+    $('set-msg').innerHTML = `<span class="msg-ok">接続 OK — Active ${n} 件を確認 ✓</span>`;
+  }catch(e){
+    $('set-msg').innerHTML = '<span class="msg-ng">' + esc(e.message) + '</span>';
+  }
+}
+
+if(typeof window !== 'undefined' && typeof document !== 'undefined') init();
+</script>
+</body>
+</html>
